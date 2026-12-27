@@ -1,0 +1,11 @@
+[package]
+name = "mpc-certified"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+license = "MIT"
+description = "Model predictive control for linear systems with KKT certificate on every solve"
+repository = "https://github.com/SuperInstance/mpc-certified"
+keywords = ["mpc", "control", "optimization", "certificate"]
+categories = ["science", "mathematics"]
+[dependencies]
