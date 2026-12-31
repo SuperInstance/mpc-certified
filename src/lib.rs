@@ -3,11 +3,12 @@
 //! Condensed QP for discrete linear systems, box input constraints,
 //! solved by FISTA projected gradient. Each solve returns not just the
 //! control sequence but a certificate: KKT (gradient-mapping) residual,
-//! max constraint violation, objective. `certified` is a checkable
-//! claim, not a hope.
+//! max constraint violation, objective. `certified` is checkable by
+//! [`verify`], which recomputes the residual from the problem and the
+//! returned inputs.
 //!
 //! ```
-//! use mpc_certified::{Mpc, System};
+//! use mpc_certified::{verify, Mpc, System};
 //! // double integrator, dt=0.1
 //! let sys = System { a: vec![vec![1.0,0.1],vec![0.0,1.0]],
 //!                    b: vec![vec![0.005],vec![0.1]] };
@@ -15,6 +16,7 @@
 //! let sol = mpc.solve(&[1.0, 0.0]);
 //! assert!(sol.certificate.max_violation <= 1e-12);
 //! assert!(sol.first_input()[0].abs() <= 2.0);
+//! assert!(verify(&mpc, &sol).is_ok());
 //! ```
 #![forbid(unsafe_code)]
 #![allow(
@@ -40,8 +42,23 @@ pub struct Certificate {
 }
 #[derive(Debug, Clone)]
 pub struct Solution {
+    /// Initial state the solve was asked to certify.
+    pub x0: Vec<f64>,
     pub inputs: Vec<Vec<f64>>, // horizon x nu
     pub certificate: Certificate,
+}
+
+/// Why [`verify`] refused a solution.
+#[derive(Debug, Clone, PartialEq)]
+pub enum VerifyError {
+    /// `x0` or the input sequence does not match the problem dimensions.
+    Shape,
+    /// Stored residual does not match the residual recomputed from the inputs.
+    ResidualMismatch,
+    /// `certified` is true, but the recomputed residual misses the published bar.
+    ForgedCertified,
+    /// Stored `certified` flag disagrees with the recomputed residual.
+    FlagMismatch,
 }
 impl Solution {
     pub fn first_input(&self) -> &[f64] {
@@ -271,6 +288,7 @@ impl Mpc {
             .map(|k| u[k * nu..(k + 1) * nu].to_vec())
             .collect();
         Solution {
+            x0: x0.to_vec(),
             inputs,
             certificate: Certificate {
                 kkt_residual: kkt,
@@ -284,6 +302,48 @@ impl Mpc {
     pub fn solve(&self, x0: &[f64]) -> Solution {
         self.solve_warm(x0, None)
     }
+    /// Recompute the gradient-mapping residual and box violation from `x0`
+    /// and a candidate input sequence. This does not read a stored certificate.
+    fn recompute(&self, x0: &[f64], u: &[f64]) -> (f64, f64) {
+        let nu = self.sys.b[0].len();
+        let step = 1.0 / self.lipschitz;
+        let (g, _) = self.gradient(x0, u);
+        let mut proj: Vec<f64> = u.iter().zip(&g).map(|(a, b)| a - step * b).collect();
+        self.project(&mut proj);
+        let kkt = u
+            .iter()
+            .zip(&proj)
+            .map(|(a, b)| (a - b) / step)
+            .map(|d| d * d)
+            .sum::<f64>()
+            .sqrt();
+        let violation = u
+            .iter()
+            .enumerate()
+            .map(|(i, v)| {
+                (self.u_min[i % nu] - v)
+                    .max(v - self.u_max[i % nu])
+                    .max(0.0)
+            })
+            .fold(0.0, f64::max);
+        (kkt, violation)
+    }
+
+    fn flatten_inputs(&self, inputs: &[Vec<f64>]) -> Result<Vec<f64>, VerifyError> {
+        let nu = self.sys.b[0].len();
+        if inputs.len() != self.horizon {
+            return Err(VerifyError::Shape);
+        }
+        let mut u = Vec::with_capacity(nu * self.horizon);
+        for row in inputs {
+            if row.len() != nu {
+                return Err(VerifyError::Shape);
+            }
+            u.extend_from_slice(row);
+        }
+        Ok(u)
+    }
+
     /// One closed-loop step: solve, apply first input, return next state.
     pub fn step(&self, x: &[f64]) -> (Vec<f64>, Solution) {
         let sol = self.solve(x);
@@ -291,6 +351,31 @@ impl Mpc {
         let bu = matvec(&self.sys.b, sol.first_input());
         (ax.iter().zip(&bu).map(|(a, b)| a + b).collect(), sol)
     }
+}
+
+/// Recompute the certificate residual from the problem and the returned inputs.
+///
+/// Returns `Ok(())` only when the stored residual and `certified` flag match
+/// that recomputation. A `certified = true` flag is refused when the
+/// recomputed KKT residual is not below `1e-6` or the recomputed box
+/// violation is above `1e-12`.
+pub fn verify(problem: &Mpc, solution: &Solution) -> Result<(), VerifyError> {
+    if solution.x0.len() != problem.sys.a.len() {
+        return Err(VerifyError::Shape);
+    }
+    let u = problem.flatten_inputs(&solution.inputs)?;
+    let (kkt, violation) = problem.recompute(&solution.x0, &u);
+    if solution.certificate.kkt_residual != kkt || solution.certificate.max_violation != violation {
+        return Err(VerifyError::ResidualMismatch);
+    }
+    let earned = kkt < 1e-6 && violation <= 1e-12;
+    if solution.certificate.certified && !earned {
+        return Err(VerifyError::ForgedCertified);
+    }
+    if solution.certificate.certified != earned {
+        return Err(VerifyError::FlagMismatch);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -338,5 +423,78 @@ mod tests {
         let sol = mpc.solve(&[1.0, 0.0]);
         assert!(sol.first_input()[0] < 0.0);
         assert!(sol.certificate.certified, "{:?}", sol.certificate);
+        assert!(verify(&mpc, &sol).is_ok());
+    }
+
+    fn far() -> (Mpc, Solution) {
+        let mpc = di();
+        let sol = mpc.solve(&[5.0, 0.0]);
+        (mpc, sol)
+    }
+
+    #[test]
+    fn verify_rejects_forged_kkt_flag() {
+        let (mpc, mut sol) = far();
+        sol.certificate.kkt_residual = 1.0;
+        sol.certificate.certified = true;
+        assert_eq!(verify(&mpc, &sol), Err(VerifyError::ResidualMismatch));
+    }
+
+    #[test]
+    fn verify_rejects_zero_inputs_marked_certified() {
+        let (mpc, mut sol) = far();
+        for row in &mut sol.inputs {
+            row[0] = 0.0;
+        }
+        sol.certificate.certified = true;
+        assert!(verify(&mpc, &sol).is_err());
+    }
+
+    #[test]
+    fn verify_rejects_out_of_box_input_marked_certified() {
+        let (mpc, mut sol) = far();
+        sol.inputs[0][0] = 3.0;
+        sol.certificate.certified = true;
+        assert!(verify(&mpc, &sol).is_err());
+    }
+
+    #[test]
+    fn verify_accepts_honest_readme_fixture() {
+        let sys = System {
+            a: vec![vec![1.0, 0.1], vec![0.0, 1.0]],
+            b: vec![vec![0.005], vec![0.1]],
+        };
+        let mpc = Mpc::new(sys, 20, vec![1.0, 0.1], vec![0.01], vec![-2.0], vec![2.0]);
+        let sol = mpc.solve(&[1.0, 0.0]);
+        assert!(verify(&mpc, &sol).is_ok(), "{:?}", sol.certificate);
+    }
+
+    #[test]
+    fn verify_accepts_honest_far_state() {
+        let (mpc, sol) = far();
+        assert!(verify(&mpc, &sol).is_ok(), "{:?}", sol.certificate);
+    }
+
+    #[test]
+    fn verify_accepts_honest_unconstrained_fixture() {
+        let sys = System {
+            a: vec![vec![1.0, 0.1], vec![0.0, 1.0]],
+            b: vec![vec![0.005], vec![0.1]],
+        };
+        let mpc = Mpc::new(sys, 50, vec![1.0, 0.1], vec![0.01], vec![-1e9], vec![1e9]);
+        let sol = mpc.solve(&[1.0, 0.0]);
+        assert!(verify(&mpc, &sol).is_ok(), "{:?}", sol.certificate);
+    }
+
+    #[test]
+    fn verify_accepts_honest_uncertified_solve() {
+        let sys = System {
+            a: vec![vec![1.0, 0.1], vec![0.0, 1.0]],
+            b: vec![vec![0.005], vec![0.1]],
+        };
+        let mpc = Mpc::new(sys, 80, vec![1.0, 0.1], vec![1e-8], vec![-2.0], vec![2.0]);
+        let sol = mpc.solve(&[8.0, 2.0]);
+        assert!(!sol.certificate.certified, "{:?}", sol.certificate);
+        assert!(verify(&mpc, &sol).is_ok(), "{:?}", sol.certificate);
     }
 }

@@ -1,16 +1,16 @@
-# mpc-certified — receding-horizon control that certifies its own solve
+# mpc-certified — receding-horizon control with a checkable solve
 
-Condensed-QP MPC for discrete linear systems with box input constraints, FISTA projected-gradient solver, and a certificate on every solution: KKT gradient-mapping residual, max constraint violation, objective, iterations. `certified` is checkable.
+Condensed-QP MPC for discrete linear systems with box input constraints, FISTA projected-gradient solver, and a certificate on every solution: KKT gradient-mapping residual, max constraint violation, objective, iterations.
 
-Status: 0.1.0, MIT, zero dependencies, `#![forbid(unsafe_code)]`. Not yet on
-crates.io at first push; the publish sequencer enqueues it and the manifest
-version will match the registry when it lands. GitHub is canonical meanwhile.
+`certified` is checkable. `verify(problem, solution)` recomputes the gradient-mapping residual and the box violation from the problem and the returned inputs. It returns an error when `certified` is true and that recomputed residual misses the bar `kkt < 1e-6` and `violation <= 1e-12`, and when the stored residual disagrees with the recomputation.
+
+Status: 0.1.1, MIT, zero dependencies, `#![forbid(unsafe_code)]`. Version 0.1.0 is on crates.io. This tree is the 0.1.1 source. It is not published from this note.
 
 ## Why this exists (the negative space)
 do-mpc/CasADi and ModelPredictiveControl.jl own this elsewhere; crates.io `model-predictive-control` had zero hits at scouting and `mpc-core` was already taken by another author. Embedded Rust control needs the small core with stated guarantees, not a CasADi port.
 
 ## API guide
-`Mpc::new(sys, horizon, q_diag, r_diag, u_min, u_max)`, `solve(x0)`, `solve_warm(x0, warm)`, `step(x) -> (next, Solution)`. Adjoint gradient, power-iteration Lipschitz constant.
+`Mpc::new(sys, horizon, q_diag, r_diag, u_min, u_max)`, `solve(x0)`, `solve_warm(x0, warm)`, `step(x) -> (next, Solution)`, `verify(problem, solution)`. Adjoint gradient, power-iteration Lipschitz constant.
 
 Run the proving ground: `cargo run --example proving` — deterministic numbers,
 identical (to printed precision) on aarch64 and x86_64; see
@@ -18,6 +18,8 @@ identical (to printed precision) on aarch64 and x86_64; see
 
 ## Honest limitations
 Linear dynamics, diagonal Q/R, box input constraints only — no state constraints, no nonlinear MPC, no offset-free/disturbance model. FISTA iteration count grows when R is tiny relative to Q (ill-conditioned condensed Hessian); the certificate tells you when it has not converged instead of pretending.
+
+`verify` checks the returned inputs against the same problem the solver used. It does not prove that the power-iteration Lipschitz estimate is an upper bound, and it does not make `step` refuse an uncertified solve.
 
 ## Near-miss routing — when NOT to use this
 Need nonlinear MPC or state constraints? CasADi-class tooling. Need just LQR? Solve Riccati — MPC with inactive constraints approximates it at higher cost. Need trajectory optimisation offline? Direct collocation.
