@@ -1,0 +1,67 @@
+ROOTGATE mpc-certified msrv=1.70.0 feat=none src=/home/proart/tmp/prose-sweep-mpc-certified/candidate
+--- prereg sidecars
+/home/proart/projects/tripartite-lfm/.research-cache/rnd/mpc-certified/PRE-REGISTRATION.md: OK
+--- prereg md hashes
+1e477ffcf0f269c0e47ae3bd8f6a74ac60de3bc97a6750bd5311145c30087ef4  PRE-REGISTRATION.md
+=== stable_test
+   Compiling mpc-certified v0.1.2 (/home/proart/tmp/rootgate/mpc-certified)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.96s
+     Running unittests src/lib.rs (target/debug/deps/mpc_certified-47692da478b6834a)
+
+running 10 tests
+test tests::verify_accepts_honest_readme_fixture ... ok
+test tests::certificate_holds_and_bounds_respected ... ok
+test tests::verify_rejects_out_of_box_input_marked_certified ... ok
+test tests::verify_accepts_honest_far_state ... ok
+test tests::verify_rejects_forged_kkt_flag ... ok
+test tests::verify_rejects_zero_inputs_marked_certified ... ok
+test tests::unconstrained_matches_lqr_direction ... ok
+test tests::verify_accepts_honest_unconstrained_fixture ... ok
+test tests::verify_accepts_honest_uncertified_solve ... ok
+test tests::closed_loop_stabilises ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.00s
+
+   Doc-tests mpc_certified
+
+running 1 test
+test src/lib.rs - (line 10) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+
+stable_test_EXIT=0
+=== msrv_test
+warning: unused manifest key: package.autolib
+   Compiling mpc-certified v0.1.2 (/home/proart/tmp/rootgate/mpc-certified)
+    Finished test [unoptimized + debuginfo] target(s) in 1.57s
+     Running unittests src/lib.rs (target/debug/deps/mpc_certified-8712e3d65fca3ae8)
+
+running 10 tests
+test tests::verify_accepts_honest_readme_fixture ... ok
+test tests::verify_rejects_forged_kkt_flag ... ok
+test tests::verify_rejects_out_of_box_input_marked_certified ... ok
+test tests::verify_accepts_honest_far_state ... ok
+test tests::certificate_holds_and_bounds_respected ... ok
+test tests::verify_rejects_zero_inputs_marked_certified ... ok
+test tests::unconstrained_matches_lqr_direction ... ok
+test tests::verify_accepts_honest_unconstrained_fixture ... ok
+test tests::verify_accepts_honest_uncertified_solve ... ok
+test tests::closed_loop_stabilises ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.39s
+
+   Doc-tests mpc_certified
+
+running 1 test
+test src/lib.rs - (line 10) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s
+
+msrv_test_EXIT=0
+=== clippy1101
+    Checking mpc-certified v0.1.2 (/home/proart/tmp/rootgate/mpc-certified)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.36s
+clippy1101_EXIT=0
+=== fmt
+fmt_EXIT=0
+SUMMARY mpc-certified feat=none stable=0 msrv=0 clippy=0 fmt=0 prereg=0

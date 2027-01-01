@@ -4,7 +4,7 @@ Condensed-QP MPC for discrete linear systems with box input constraints, FISTA p
 
 `certified` is checkable. `verify(problem, solution)` recomputes the gradient-mapping residual and the box violation from the problem and the returned inputs. It returns an error when `certified` is true and that recomputed residual misses the bar `kkt < 1e-6` and `violation <= 1e-12`, and when the stored residual disagrees with the recomputation.
 
-Status: 0.1.1, MIT, zero dependencies, `#![forbid(unsafe_code)]`. Version 0.1.0 is on crates.io. This tree is the 0.1.1 source. It is not published from this note.
+Status: 0.1.1, MIT, zero dependencies, `#![forbid(unsafe_code)]`. Published to crates.io; 0.1.0 and 0.1.1 are live. This tree is the 0.1.1 source.
 
 ## Why this exists (the negative space)
 do-mpc/CasADi and ModelPredictiveControl.jl own this elsewhere; crates.io `model-predictive-control` had zero hits at scouting and `mpc-core` was already taken by another author. Embedded Rust control needs the small core with stated guarantees, not a CasADi port.
@@ -34,3 +34,7 @@ does not reproduce, that is a bug in the README or the code — say which.
 
 ## References
 Mayne et al., constrained MPC stability (2000); Beck & Teboulle, FISTA (2009); Rawlings, Mayne & Diehl, *Model Predictive Control* (2017). Scouting: TRENDING-SCOUT #14.
+
+## License
+
+MIT OR Apache-2.0, at your option. See `LICENSE-MIT` and `LICENSE-APACHE`.

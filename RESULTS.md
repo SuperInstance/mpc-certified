@@ -10,7 +10,7 @@ Source pin: crates.io `mpc-certified` 0.1.0 tarball sha256 `21702a308263e0cf21b5
 
 The solver still writes `certified` from its own residual. The check is the separate `verify` call. `step` still applies the first input without calling `verify`.
 
-README now says `certified` is checkable through `verify`, and the stale “not yet on crates.io” line is gone. Version is 0.1.1. This tree was not published.
+README now says `certified` is checkable through `verify`, and the stale “not yet on crates.io” line is gone. Version is 0.1.1. This tree was not published by the 0.1.1 lane; root subsequently published `mpc-certified` 0.1.1 to crates.io.
 
 ## Kill
 
@@ -41,4 +41,4 @@ The kill holds. `[measured]`
 - `verify` uses the problem’s stored Lipschitz step. It does not prove that the power-iteration estimate is an upper bound.
 - `step` still applies an input when `certified` is false.
 - One run of the frozen fixtures. No wider plant sweep.
-- Not published.
+- Published to crates.io; 0.1.0 and 0.1.1 are live.
